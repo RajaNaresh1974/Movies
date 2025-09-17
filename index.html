@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Online Movie Ticket Booking - Single File App</title>
+  <style>
+    :root{--accent:#ff5252;--muted:#6b6b6b;--bg:#f6f7fb;--card:#ffffff}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:var(--bg);color:#222}
+    header{background:linear-gradient(90deg,#0f172a,#0b3a65);color:white;padding:18px 24px;display:flex;align-items:center;gap:16px}
+    header h1{font-size:18px;margin:0}
+    .container{max-width:1100px;margin:20px auto;padding:16px}
+    .layout{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .card{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 6px 18px rgba(12,20,33,0.06)}
+    .movies{display:flex;flex-direction:column;gap:12px}
+    .movie{display:flex;gap:12px;align-items:center;padding:10px;border-radius:8px;border:1px solid #eef2f7}
+    .poster{width:84px;height:120px;border-radius:6px;background:#ddd;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#666}
+    .mvmeta{flex:1}
+    .mvmeta h3{margin:0 0 6px 0;font-size:16px}
+    .mvmeta p{margin:0;color:var(--muted);font-size:13px}
+    .shows{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px}
+    .show{padding:6px 8px;border-radius:6px;border:1px dashed #e6eef6;cursor:pointer;font-size:13px}
+    .show.active{background:var(--accent);color:white;border:none}
+    .seatmap{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;padding:12px}
+    .seat{width:100%;padding:8px 0;border-radius:6px;text-align:center;cursor:pointer;border:1px solid #dfe7f2;background:#fff}
+    .seat.occupied{background:#2d3748;color:white;cursor:not-allowed}
+    .seat.selected{background:var(--accent);color:white}
+    .screen{background:linear-gradient(90deg,#f1f5f9,#e2eefc);padding:8px;border-radius:6px;text-align:center;margin-bottom:10px;font-weight:600;color:#0b3552}
+    .legend{display:flex;gap:12px;margin:10px 0;font-size:13px}
+    .legend span{display:flex;gap:6px;align-items:center}
+    .dot{width:14px;height:14px;border-radius:4px}
+    .summary{display:flex;flex-direction:column;gap:8px}
+    .btn{background:var(--accent);color:white;padding:10px;border-radius:8px;border:none;cursor:pointer}
+    .btn.secondary{background:#1f6feb}
+    .backlog{margin-bottom:12px}
+    .backlog h2{margin:0 0 8px 0;font-size:16px}
+    .backlog ul{margin:0;padding-left:18px}
+    .ticket{padding:12px;border-radius:8px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid #e6eef8}
+    .small{font-size:12px;color:var(--muted)}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18M3 12h18M3 18h18" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>Movie Booker — demo app (single-file)</h1>
+  </header>
+
+  <div class="container">
+    <div class="layout">
+      <main class="card">
+        <section class="backlog">
+          <h2>Backlog & Deliverables</h2>
+          <ul>
+            <li><strong>Movie Listings</strong> — browse movies with showtimes.</li>
+            <li><strong>Seat Selection</strong> — interactive seat map with occupancy + selection.</li>
+            <li><strong>Payment (Simulated)</strong> — simple card form that simulates success.</li>
+            <li><strong>E-Ticket Generation</strong> — printable / downloadable ticket with booking info.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 style="margin:0 0 10px 0">Now Showing</h2>
+          <div class="movies" id="movies"></div>
+        </section>
+
+        <section style="margin-top:16px">
+          <h2 style="margin:0 0 10px 0">Select Seats</h2>
+          <div class="card" style="padding:10px;">
+            <div id="selected-info" class="small">Pick a movie and showtime first.</div>
+            <div class="screen" id="screen">Screen</div>
+            <div class="legend small">
+              <span><span class="dot" style="background:#fff;border:1px solid #dfe7f2"></span> Available</span>
+              <span><span class="dot" style="background:var(--accent)"></span> Selected</span>
+              <span><span class="dot" style="background:#2d3748"></span> Occupied</span>
+            </div>
+            <div id="seatmap" class="seatmap"></div>
+          </div>
+        </section>
+
+      </main>
+
+      <aside class="card">
+        <div class="summary">
+          <h3 style="margin:0">Booking Summary</h3>
+          <div id="summary-details" class="small">No selection yet.</div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="proceed-pay" class="btn" disabled>Proceed to Payment</button>
+            <button id="reset-book" class="btn secondary">Reset</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid #eef2f7">
+
+        <div>
+          <h4 style="margin:4px 0">Simulated Payments</h4>
+          <div id="payment-form" style="display:none">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <input id="card-name" placeholder="Cardholder name" />
+              <input id="card-num" placeholder="Card number (use 4242 4242...)" />
+              <div style="display:flex;gap:8px"><input id="exp" placeholder="MM/YY" /><input id="cvv" placeholder="CVV" /></div>
+              <button id="pay-now" class="btn">Pay ₹<span id="pay-amt">0</span></button>
+            </div>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid #eef2f7">
+
+        <div>
+          <h4 style="margin:4px 0">E-Ticket</h4>
+          <div id="ticket-area">No booking yet.</div>
+        </div>
+
+      </aside>
+    </div>
+
+    <footer>
+      Demo — saved only in your browser (localStorage). No external payments.
+    </footer>
+  </div>
+
+  <script>
+  // --- Sample data ---
+  const MOVIES = [
+    {id:1,title:'The Last Horizon',dur:129,genre:'Sci-Fi',rating:'UA',posterColor:'#cfe8ff',shows:['2025-09-18T14:30','2025-09-18T18:30','2025-09-18T21:30']},
+    {id:2,title:'Room 77',dur:102,genre:'Thriller',rating:'A',posterColor:'#ffd7d7',shows:['2025-09-18T13:00','2025-09-18T16:30','2025-09-18T20:00']},
+    {id:3,title:'Cooking Up Love',dur:115,genre:'RomCom',rating:'U',posterColor:'#e7ffd9',shows:['2025-09-18T12:00','2025-09-18T15:30','2025-09-18T19:00']}
+  ];
+
+  // Pricing
+  const PRICE_PER_SEAT = 180; // ₹
+
+  // state
+  let state = {
+    selectedMovie: null,
+    selectedShow: null,
+    seats: [], // selected seat codes
+    occupied: {}, // map movieId_show => [seatCodes]
+  };
+
+  // try load occupied from localStorage
+  const STORAGE_KEY = 'movie_booking_demo_v1';
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if(saved){
+    try{ const s = JSON.parse(saved); state.occupied = s.occupied || {}; }catch(e){}
+  } else {
+    // seed some occupied seats (random)
+    MOVIES.forEach(m=>m.shows.forEach(show=>{
+      const key = mkKey(m.id, show);
+      state.occupied[key] = randomOccupied(12); // 12 occupied
+    }))
+    persist();
+  }
+
+  // --- helpers ---
+  function mkKey(mid, show){ return mid + '::' + show; }
+  function formatShow(iso){ const d = new Date(iso); return d.toLocaleString(); }
+  function seatCode(row,col){ return String.fromCharCode(65+row) + (col+1); }
+  function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify({occupied: state.occupied})); }
+  function randomOccupied(n){ const arr=[]; const rows=8,cols=10; while(arr.length<n){ const r=Math.floor(Math.random()*rows); const c=Math.floor(Math.random()*cols); const s=seatCode(r,c); if(!arr.includes(s)) arr.push(s);} return arr }
+
+  // render movies
+  const moviesEl = document.getElementById('movies');
+  MOVIES.forEach(m=>{
+    const el = document.createElement('div'); el.className='movie';
+    el.innerHTML = `
+      <div class="poster" style="background:${m.posterColor}">${m.title.split(' ')[0]}</div>
+      <div class="mvmeta">
+        <h3>${m.title} <span style="font-size:12px;color:var(--muted);">(${m.rating})</span></h3>
+        <p class="small">${m.genre} • ${m.dur} min</p>
+        <div class="shows" data-movie-id="${m.id}"></div>
+      </div>
+    `;
+    moviesEl.appendChild(el);
+    const showsEl = el.querySelector('.shows');
+    m.shows.forEach(s=>{
+      const b = document.createElement('button'); b.className='show'; b.textContent = new Date(s).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' • ' + new Date(s).toLocaleDateString();
+      b.onclick = ()=>selectShow(m.id,s,b);
+      showsEl.appendChild(b);
+    })
+  })
+
+  const seatmapEl = document.getElementById('seatmap');
+  const selectedInfo = document.getElementById('selected-info');
+  const summaryDetails = document.getElementById('summary-details');
+  const proceedPay = document.getElementById('proceed-pay');
+  const resetBtn = document.getElementById('reset-book');
+  const paymentForm = document.getElementById('payment-form');
+  const payNow = document.getElementById('pay-now');
+  const payAmt = document.getElementById('pay-amt');
+  const ticketArea = document.getElementById('ticket-area');
+
+  // build seatmap grid
+  function buildSeatmap(){
+    seatmapEl.innerHTML = '';
+    const rows=8,cols=10;
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const code = seatCode(r,c);
+        const s = document.createElement('div'); s.className='seat'; s.textContent = code; s.dataset.code = code;
+        s.onclick = ()=>toggleSeat(code,s);
+        seatmapEl.appendChild(s);
+      }
+    }
+  }
+  buildSeatmap();
+
+  function selectShow(mid, showIso, btn){
+    // clear previous active shows
+    document.querySelectorAll('.show').forEach(el=>el.classList.remove('active'));
+    btn.classList.add('active');
+    state.selectedMovie = MOVIES.find(m=>m.id===mid);
+    state.selectedShow = showIso;
+    state.seats = [];
+    renderOccupied();
+    updateSummary();
+    selectedInfo.textContent = `Selected: ${state.selectedMovie.title} — ${new Date(showIso).toLocaleString()}`;
+    proceedPay.disabled = true;
+    paymentForm.style.display='none';
+    ticketArea.innerHTML = 'No booking yet.';
+  }
+
+  function renderOccupied(){
+    // mark seats
+    const key = mkKey(state.selectedMovie.id, state.selectedShow);
+    const occ = state.occupied[key] || [];
+    document.querySelectorAll('.seat').forEach(el=>{
+      el.classList.remove('occupied','selected');
+      if(occ.includes(el.dataset.code)) el.classList.add('occupied');
+    });
+  }
+
+  function toggleSeat(code, el){
+    if(!state.selectedMovie || !state.selectedShow) return alert('Pick a movie + showtime first.');
+    if(el.classList.contains('occupied')) return;
+    if(el.classList.contains('selected')){
+      el.classList.remove('selected');
+      state.seats = state.seats.filter(s=>s!==code);
+    } else {
+      el.classList.add('selected');
+      state.seats.push(code);
+    }
+    updateSummary();
+  }
+
+  function updateSummary(){
+    if(!state.selectedMovie) return summaryDetails.textContent='No selection yet.';
+    const seats = state.seats.slice().sort();
+    const subtotal = seats.length * PRICE_PER_SEAT;
+    summaryDetails.innerHTML = `
+      <div><strong>${state.selectedMovie.title}</strong></div>
+      <div class="small">Show: ${new Date(state.selectedShow).toLocaleString()}</div>
+      <div class="small">Seats: ${seats.length?seats.join(', '):'—'}</div>
+      <div style="margin-top:6px"><strong>Subtotal: ₹${subtotal}</strong></div>
+    `;
+    proceedPay.disabled = seats.length===0;
+    payAmt.textContent = subtotal;
+  }
+
+  proceedPay.onclick = ()=>{
+    paymentForm.style.display='block';
+    window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+  }
+
+  resetBtn.onclick = ()=>{
+    state.selectedMovie=null; state.selectedShow=null; state.seats=[];
+    document.querySelectorAll('.show').forEach(el=>el.classList.remove('active'));
+    document.querySelectorAll('.seat').forEach(el=>el.classList.remove('selected'));
+    selectedInfo.textContent='Pick a movie and showtime first.';
+    summaryDetails.textContent='No selection yet.';
+    paymentForm.style.display='none';
+    ticketArea.innerHTML='No booking yet.';
+  }
+
+  payNow.onclick = ()=>{
+    // simple validation
+    if(!document.getElementById('card-name').value) return alert('Enter card name');
+    if(state.seats.length===0) return alert('No seats selected');
+
+    // simulate payment
+    payNow.disabled=true; payNow.textContent='Processing...';
+    setTimeout(()=>{
+      // mark seats as occupied
+      const key = mkKey(state.selectedMovie.id, state.selectedShow);
+      state.occupied[key] = (state.occupied[key] || []).concat(state.seats);
+      persist();
+
+      // create booking object
+      const booking = {
+        id: 'BK' + Date.now(), movie: state.selectedMovie.title, show: state.selectedShow,
+        seats: state.seats.slice().sort(), amount: state.seats.length*PRICE_PER_SEAT, name: document.getElementById('card-name').value
+      };
+
+      // clear selection on UI
+      document.querySelectorAll('.seat.selected').forEach(el=>el.classList.remove('selected'));
+      state.seats = [];
+      renderOccupied(); updateSummary();
+      paymentForm.style.display='none';
+      payNow.disabled=false; payNow.textContent='Pay ₹' + (booking.amount);
+
+      // show ticket
+      showTicket(booking);
+    }, 900);
+  }
+
+  function showTicket(booking){
+    ticketArea.innerHTML = '';
+    const div = document.createElement('div'); div.className='ticket';
+    const when = new Date(booking.show).toLocaleString();
+    div.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:700">${booking.movie}</div>
+          <div class="small">${when}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="small">Booking ID</div>
+          <div style="font-weight:700">${booking.id}</div>
+        </div>
+      </div>
+      <hr style="margin:10px 0;border:none;border-top:1px dashed #e6eef7">
+      <div class="small">Name: ${booking.name}</div>
+      <div class="small">Seats: ${booking.seats.join(', ')}</div>
+      <div class="small">Amount Paid: ₹${booking.amount}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="print-ticket" class="btn">Print Ticket</button>
+        <button id="download-ticket" class="btn secondary">Download Ticket (PNG)</button>
+      </div>
+    `;
+    ticketArea.appendChild(div);
+
+    document.getElementById('print-ticket').onclick = ()=>{
+      // print friendly new window
+      const w = window.open('','_blank','width=600,height=800');
+      w.document.write(`<html><head><title>Ticket ${booking.id}</title><style>body{font-family:Arial;padding:20px}</style></head><body>${div.innerHTML}</body></html>`);
+      w.document.close();
+      w.print();
+    };
+
+    document.getElementById('download-ticket').onclick = ()=>{
+      // render a simple SVG ticket and download as PNG
+      const svg = ticketToSVG(booking);
+      const svg64 = btoa(unescape(encodeURIComponent(svg)));
+      const b64start = 'data:image/svg+xml;base64,' + svg64;
+      const img = new Image();
+      img.onload = ()=>{
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width; canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0);
+        canvas.toBlob(blob=>{
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = booking.id + '.png';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        })
+      };
+      img.src = b64start;
+    };
+  }
+
+  function ticketToSVG(b){
+    const when = new Date(b.show).toLocaleString();
+    const seats = b.seats.join(', ');
+    const svg = `<?xml version='1.0' encoding='utf-8'?><svg xmlns='http://www.w3.org/2000/svg' width='800' height='450'>
+      <rect width='100%' height='100%' fill='#ffffff'/>
+      <rect x='20' y='20' rx='14' ry='14' width='760' height='410' fill='#f7fbff' stroke='#e6eef8' />
+      <text x='48' y='70' font-size='28' fill='#0b3552' font-family='Arial' font-weight='700'>${escapeXml(b.movie)}</text>
+      <text x='48' y='105' font-size='14' fill='#2d3748' font-family='Arial'>${escapeXml(when)}</text>
+      <text x='48' y='145' font-size='14' fill='#2d3748' font-family='Arial'>Name: ${escapeXml(b.name)}</text>
+      <text x='48' y='175' font-size='14' fill='#2d3748' font-family='Arial'>Seats: ${escapeXml(seats)}</text>
+      <text x='48' y='205' font-size='14' fill='#2d3748' font-family='Arial'>Amount: ₹${b.amount}</text>
+      <text x='560' y='70' font-size='12' fill='#555' font-family='Arial'>Booking ID</text>
+      <text x='560' y='96' font-size='18' fill='#0b3552' font-family='Arial' font-weight='700'>${b.id}</text>
+      <!-- simple QR-like box -->
+      <g transform='translate(560,130)'>
+        <rect width='120' height='120' fill='#0b3552'/>
+        <rect x='10' y='10' width='20' height='20' fill='#fff'/>
+        <rect x='40' y='40' width='20' height='20' fill='#fff'/>
+        <rect x='70' y='10' width='20' height='20' fill='#fff'/>
+        <rect x='10' y='70' width='20' height='20' fill='#fff'/>
+      </g>
+    </svg>`;
+    return svg;
+  }
+
+  function escapeXml(unsafe){ return unsafe.replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  // initialize UI with seed selection (first movie)
+  (function init(){
+    // choose first movie + show by default
+    const first = MOVIES[0];
+    const firstShow = first.shows[0];
+    // simulate clicking the show button
+    const firstBtn = document.querySelector('.shows button');
+    if(firstBtn) firstBtn.click();
+    buildSeatmap(); renderOccupied();
+  })();
+
+  </script>
+</body>
+</html>
